@@ -1,0 +1,22 @@
+/* Mini-jeux secrets */
+.game-back { position: fixed; inset: 0; z-index: 9800; background: rgba(8, 12, 20, .45); display: grid; place-items: center; animation: fade-in .15s; }
+.game-back.out { opacity: 0; transition: opacity .15s; }
+.game-win { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 14px 18px 16px; width: min(700px, 94vw); max-height: 94vh; overflow: auto; }
+.game-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.game-head b { font-size: var(--fs-md); }
+.game-score { margin-left: auto; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.game-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.game-stage canvas { border-radius: 12px; background: var(--surface-2); touch-action: none; }
+.game-help { color: var(--muted); font-size: var(--fs-xs); text-align: center; margin: 10px 0 0; }
+@keyframes fade-in { from { opacity: 0; } }
+.mines-bar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.mines-bar .on { border-color: var(--primary); color: var(--primary); }
+.mines { display: grid; gap: 2px; padding: 8px; background: var(--surface-2); border-radius: 12px; user-select: none; }
+.mc { width: 28px; height: 28px; border: 0; border-radius: 6px; background: var(--border-strong); font: inherit; font-weight: 800; font-size: 14px; display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--text); }
+.mc:hover:not(.open) { filter: brightness(1.06); }
+.mc.open { background: var(--surface); cursor: default; }
+.mc.boom { background: #f6c9c8; }
+.mc[data-n="1"] { color: #2e86de; } .mc[data-n="2"] { color: #2E9E77; } .mc[data-n="3"] { color: #D9534F; } .mc[data-n="4"] { color: #7C5CD6; } .mc[data-n="5"] { color: #D98E1A; } .mc[data-n="6"] { color: #16968A; }
+.mines-face { height: 40px; }
+.mines-wrap { position: relative; }
+.mines-party { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; cursor: pointer; animation: none; background: transparent !important; }

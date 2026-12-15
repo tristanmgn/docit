@@ -1,0 +1,11 @@
+name: Proposer une idée / Suggest an idea
+description: Un outil ou une amélioration qui manque. / A missing tool or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Ton idée / Your idea
+      description: Ce que DocIt devrait faire, et pourquoi ce serait utile. / What DocIt should do, and why it would help.
+    validations:
+      required: true

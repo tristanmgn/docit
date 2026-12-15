@@ -1,0 +1,23 @@
+name: Signaler un problème / Report a bug
+description: Quelque chose ne marche pas dans DocIt. / Something doesn't work in DocIt.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui s'est passé / What happened
+      description: Quel outil, ce que tu as fait, ce qui était attendu. / Which tool, what you did, what you expected.
+      placeholder: "La conversion PDF en Word s'arrête à 50 %. / PDF to Word stops at 50%."
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Rapport technique / Technical report
+      description: Rempli automatiquement par le bouton « Signaler un problème » de DocIt (Paramètres > À propos). Aucun fichier personnel. / Filled in automatically by DocIt's "Report a problem" button (Settings > About). No personal files.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version de DocIt / DocIt version
+      placeholder: "1.0"

@@ -1,0 +1,166 @@
+# Fabrique automatiquement l'installateur Windows (.exe) de DocIt
+# à chaque modification du code. Le résultat se trouve dans l'onglet "Actions" de GitHub.
+name: Construire DocIt pour Windows
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # Teste les outils sur des fichiers d'exemple avant de construire.
+  # Les tests restent dans le dossier tests/ : ils ne sont jamais mis dans l'application.
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Vérifier les failles connues des dépendances
+        run: npm audit --audit-level=high
+      - name: Installer le navigateur de test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Tester les outils
+        run: |
+          npx vite --port 1420 --strictPort > vite.log 2>&1 &
+          npx --yes wait-on -t 60000 http://localhost:1420/
+          node tests/tools.test.mjs
+      - name: Tests de sécurité
+        run: node tests/security.test.mjs
+
+  # Tests du code Rust (serveur MCP, IA, réglages des clients) sur Linux, en parallèle.
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Installer les bibliothèques système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libsoup-3.0-dev libdbus-1-dev pkg-config
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Préparer l'interface
+        run: |
+          npm ci
+          npm run build
+      - name: Tester le code Rust
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+      - name: Tester le serveur MCP
+        run: |
+          sudo apt-get install -y xvfb
+          cargo build --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+          xvfb-run -a node tests/mcp.test.mjs src-tauri/target/debug/docit
+
+  windows:
+    needs: [tests, rust]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'application
+        shell: pwsh
+        run: |
+          # Sans la clé de signature des mises à jour (secret absent), on construit quand même, sans fichiers de mise à jour.
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) { npx tauri build }
+          else {
+            Set-Content -Path no-updater.json -Value '{ "bundle": { "createUpdaterArtifacts": false } }'
+            npx tauri build --config no-updater.json
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          DOCIT_GOOGLE_CLIENT_ID: ${{ secrets.DOCIT_GOOGLE_CLIENT_ID }}
+          DOCIT_GOOGLE_CLIENT_SECRET: ${{ secrets.DOCIT_GOOGLE_CLIENT_SECRET }}
+          DOCIT_MICROSOFT_CLIENT_ID: ${{ secrets.DOCIT_MICROSOFT_CLIENT_ID }}
+          DOCIT_DROPBOX_CLIENT_ID: ${{ secrets.DOCIT_DROPBOX_CLIENT_ID }}
+          DOCIT_BOX_CLIENT_ID: ${{ secrets.DOCIT_BOX_CLIENT_ID }}
+          DOCIT_BOX_CLIENT_SECRET: ${{ secrets.DOCIT_BOX_CLIENT_SECRET }}
+          DOCIT_NOTION_CLIENT_ID: ${{ secrets.DOCIT_NOTION_CLIENT_ID }}
+          DOCIT_NOTION_CLIENT_SECRET: ${{ secrets.DOCIT_NOTION_CLIENT_SECRET }}
+
+      - name: Vérifier que les tests ne sont pas dans l'application
+        shell: pwsh
+        run: |
+          if (Get-ChildItem -Recurse dist | Select-String -Pattern "tools.test|security.test|mcp.test|tests/helpers|tests/csp" -List) { throw "Des fichiers de test se sont glissés dans l'application." }
+
+      - name: Préparer la version portable (.zip)
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          $exe = @("src-tauri/target/release/DocIt.exe", "src-tauri/target/release/docit.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          $dir = "portable/DocIt"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item $exe "$dir/DocIt.exe"
+          Set-Content -Path "$dir/portable.txt" -Encoding utf8 -Value @("Ce fichier rend DocIt portable : réglages, outils et IA sont rangés dans le dossier DocIt-donnees, à côté. Supprime-le pour utiliser les dossiers habituels de Windows.", "", "This file makes DocIt portable: settings, tools and AIs are stored in the DocIt-donnees folder next to it. Delete it to use the usual Windows folders.")
+          Compress-Archive -Path $dir -DestinationPath "portable/DocIt-$v-portable.zip" -Force
+
+      - name: Mettre la version portable à disposition
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocIt-portable-Windows
+          path: portable/*.zip
+
+      - name: Mettre l'installateur à disposition
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocIt-installateur-Windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+
+      - name: Préparer le fichier de mise à jour automatique (latest.json)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          $sig = "$($exe.FullName).sig"
+          if (-not (Test-Path $sig)) { Write-Output "Pas de signature : la mise à jour automatique ne sera pas proposée pour cette version."; exit 0 }
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$($exe.Name)"
+          $json = [ordered]@{
+            version = $v
+            notes = "https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{ "windows-x86_64" = @{ signature = (Get-Content $sig -Raw).Trim(); url = $url } }
+          }
+          $json | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 latest.json
+
+      - name: Publier une version (quand un tag vX.Y.Z est créé)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: false
+          files: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            portable/*.zip
+            latest.json

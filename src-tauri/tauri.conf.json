@@ -1,0 +1,93 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DocIt",
+  "version": "1.0.0",
+  "identifier": "app.docit.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "DocIt",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 860,
+        "minHeight": 540,
+        "center": true,
+        "dragDropEnabled": true,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": true,
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: asset: http://asset.localhost https:",
+        "media-src": "'self' data: blob: asset: http://asset.localhost",
+        "font-src": "'self' data: blob:",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: https:",
+        "worker-src": "'self' blob:",
+        "child-src": "'self' blob:",
+        "frame-src": "'none'",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "**"
+        ]
+      },
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdEMDQyNkJCQ0IyNTQ3NEIKUldSTFJ5WEx1eVlFZmJ1MlFGRW5wbWpkb25wbG5xY0kvcDQxRzlqSnFQMUcxeDl1OVFicGc5UVQK",
+      "endpoints": [
+        "https://github.com/tristanmgn/docit/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "DocIt",
+    "shortDescription": "All-in-one toolbox for PDF, video, images and conversions",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "French"
+        ],
+        "installMode": "currentUser",
+        "template": "windows/installer.nsi"
+      }
+    }
+  }
+}
